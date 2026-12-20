@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en" data-theme="0">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>bitgrid — classical bit</title>
+    <meta
+      name="description"
+      content="Tiny zero-dependency HTML Canvas engine for interactive monochrome ASCII and binary (0/1) visualizations under 3 KB gzipped."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root,
+      [data-theme="0"] {
+        --bg: #f5f4f0;
+        --surface: #eceae3;
+        --field: #eeede7;
+        --ink: #111111;
+        --ink-2: #4a4a45;
+        --muted: #6c6b64;
+        --rule: #d6d4cb;
+        --rule-strong: #111111;
+        color-scheme: light;
+      }
+
+      [data-theme="1"] {
+        --bg: #101010;
+        --surface: #171715;
+        --field: #141412;
+        --ink: #ecebe6;
+        --ink-2: #b5b4ad;
+        --muted: #8b8a83;
+        --rule: #292926;
+        --rule-strong: #ecebe6;
+        color-scheme: dark;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased;
+        transition: background 200ms ease, color 200ms ease;
+      }
+
+      .mono {
+        font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+
+      .wrap {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: clamp(1.25rem, 4vw, 2.5rem);
+      }
+
+      header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 1rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .brand {
+        display: flex;
+        align-items: baseline;
+        gap: 0.65rem;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(1.25rem, 2.5vw, 1.65rem);
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+
+      .tag {
+        color: var(--muted);
+        font-size: 0.78rem;
+      }
+
+      .polarity-btn {
+        background: none;
+        border: 1px solid var(--rule);
+        color: var(--ink);
+        padding: 0.35rem 0.65rem;
+        font-size: 0.78rem;
+        cursor: pointer;
+        border-radius: 2px;
+        transition: border-color 140ms ease, background 140ms ease;
+      }
+
+      .polarity-btn:hover {
+        border-color: var(--rule-strong);
+      }
+
+      .lead {
+        margin: 1rem 0 1.25rem;
+        color: var(--ink-2);
+        font-size: 0.95rem;
+        line-height: 1.55;
+        max-width: 62ch;
+      }
+
+      .stage {
+        border: 1px solid var(--rule);
+        background: var(--field);
+        border-radius: 2px;
+        overflow: hidden;
+      }
+
+      .canvas-box {
+        position: relative;
+        width: 100%;
+        height: clamp(280px, 46vh, 440px);
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        cursor: crosshair;
+        touch-action: none;
+      }
+
+      .hud {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        padding: 0.5rem 0.85rem;
+        border-top: 1px solid var(--rule);
+        background: var(--surface);
+        font-size: 0.72rem;
+        color: var(--muted);
+      }
+
+      .controls {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 0.85rem;
+        margin-top: 1rem;
+      }
+
+      .ctrl {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+        padding: 0.75rem;
+        border: 1px solid var(--rule);
+        background: var(--surface);
+        border-radius: 2px;
+      }
+
+      .ctrl label {
+        font-size: 0.68rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+      }
+
+      .row {
+        display: flex;
+        gap: 0.35rem;
+        flex-wrap: wrap;
+      }
+
+      button.chip {
+        appearance: none;
+        border: 1px solid var(--rule);
+        background: var(--bg);
+        color: var(--ink-2);
+        padding: 0.3rem 0.55rem;
+        font-size: 0.74rem;
+        cursor: pointer;
+        border-radius: 2px;
+        transition: all 140ms ease;
+      }
+
+      button.chip:hover {
+        border-color: var(--rule-strong);
+        color: var(--ink);
+      }
+
+      button.chip[aria-pressed="true"] {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: var(--bg);
+      }
+
+      input.custom-glyphs {
+        width: 100%;
+        border: 1px solid var(--rule);
+        background: var(--bg);
+        color: var(--ink);
+        padding: 0.32rem 0.5rem;
+        font-size: 0.78rem;
+        border-radius: 2px;
+      }
+
+      input.custom-glyphs:focus {
+        outline: none;
+        border-color: var(--rule-strong);
+      }
+
+      .snippet-wrap {
+        margin-top: 1rem;
+        border: 1px solid var(--rule);
+        border-radius: 2px;
+        overflow: hidden;
+      }
+
+      .snippet-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.45rem 0.85rem;
+        border-bottom: 1px solid var(--rule);
+        background: var(--surface);
+        font-size: 0.72rem;
+        color: var(--muted);
+      }
+
+      pre {
+        margin: 0;
+        padding: 0.9rem;
+        background: var(--field);
+        color: var(--ink);
+        font-size: 0.78rem;
+        line-height: 1.55;
+        overflow-x: auto;
+      }
+
+      footer {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-top: 1.5rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--rule);
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+
+      footer a {
+        color: var(--ink);
+        text-decoration: none;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      footer a:hover {
+        border-color: var(--rule-strong);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <header>
+        <div class="brand">
+          <span class="mono tag" aria-hidden="true">01</span>
+          <h1>bitgrid</h1>
+          <span class="mono tag">2.95 KB gz · 0 deps · MIT</span>
+        </div>
+        <button type="button" class="polarity-btn mono" id="theme-toggle" aria-label="Toggle polarity">
+          [<span id="t0">0</span>/<span id="t1">1</span>]
+        </button>
+      </header>
+
+      <p class="lead">
+        Tiny zero-dependency HTML Canvas engine for interactive monochrome ASCII and binary
+        (<code>0</code>/<code>1</code>) visualizations. Move across the grid to flip cells, click
+        to emit an expanding ring pulse. Respects <code>prefers-reduced-motion</code> and pauses
+        automatically off-screen.
+      </p>
+
+      <section class="stage" aria-label="Interactive bitgrid playground">
+        <div class="canvas-box">
+          <canvas id="canvas"></canvas>
+        </div>
+        <div class="hud mono">
+          <span id="coord">00×00 · 0 cells</span>
+          <span>move to flip · click to pulse</span>
+        </div>
+      </section>
+
+      <section class="controls" aria-label="Playground controls">
+        <div class="ctrl">
+          <label class="mono">Glyph Set</label>
+          <div class="row" role="group" aria-label="Glyph presets">
+            <button type="button" class="chip mono" data-glyph="01" aria-pressed="true">01</button>
+            <button type="button" class="chip mono" data-glyph="ascii" aria-pressed="false">ascii</button>
+            <button type="button" class="chip mono" data-glyph="custom" aria-pressed="false">custom</button>
+          </div>
+          <input
+            type="text"
+            class="custom-glyphs mono"
+            id="custom-input"
+            value="░▒▓█"
+            aria-label="Custom glyph ramp"
+            placeholder="e.g. .:+*#"
+            disabled
+          />
+        </div>
+
+        <div class="ctrl">
+          <label class="mono">Density</label>
+          <div class="row" role="group" aria-label="Density presets">
+            <button type="button" class="chip mono" data-density="auto" aria-pressed="true">auto</button>
+            <button type="button" class="chip mono" data-density="compact" aria-pressed="false">compact</button>
+            <button type="button" class="chip mono" data-density="airy" aria-pressed="false">airy</button>
+          </div>
+        </div>
+
+        <div class="ctrl">
+          <label class="mono">Motion</label>
+          <div class="row">
+            <button type="button" class="chip mono" id="ambient-btn" aria-pressed="true">ambient: on</button>
+            <button type="button" class="chip mono" id="interactive-btn" aria-pressed="true">pointer: on</button>
+          </div>
+        </div>
+
+        <div class="ctrl">
+          <label class="mono">Actions</label>
+          <div class="row">
+            <button type="button" class="chip mono" id="pulse-btn">pulse()</button>
+            <button type="button" class="chip mono" id="pause-btn" aria-pressed="false">pause()</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="snippet-wrap" aria-label="Usage snippet">
+        <div class="snippet-bar mono">
+          <span>usage · ES module</span>
+          <button type="button" class="chip mono" id="copy-btn">copy</button>
+        </div>
+        <pre class="mono" id="snippet"></pre>
+      </section>
+
+      <footer class="mono">
+        <span>built by <a href="https://github.com/classical-bit">classical bit</a></span>
+        <span><a href="https://github.com/classical-bit/bitgrid">source</a> · MIT License</span>
+      </footer>
+    </main>
+
+    <script type="module">
+      import { createBitGrid } from "./dist/bitgrid.min.mjs";
+
+      const pad = (n) => String(Math.max(0, n)).padStart(2, "0");
+      const root = document.documentElement;
+      const coordEl = document.getElementById("coord");
+      const customInput = document.getElementById("custom-input");
+      const snippetEl = document.getElementById("snippet");
+      const ambientBtn = document.getElementById("ambient-btn");
+      const interactiveBtn = document.getElementById("interactive-btn");
+      const pauseBtn = document.getElementById("pause-btn");
+      const copyBtn = document.getElementById("copy-btn");
+
+      const state = {
+        glyphMode: "01",
+        glyphs: "01",
+        density: "auto",
+        polarity: window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
+        ambient: true,
+        interactive: true,
+        paused: false,
+      };
+
+      let gridSize = { cols: 0, rows: 0, total: 0 };
+
+      function syncThemeDOM() {
+        const isDark = state.polarity === "dark";
+        root.setAttribute("data-theme", isDark ? "1" : "0");
+        document.getElementById("t0").style.opacity = isDark ? "0.4" : "1";
+        document.getElementById("t1").style.opacity = isDark ? "1" : "0.4";
+      }
+
+      function renderSnippet() {
+        const g = JSON.stringify(state.glyphs);
+        snippetEl.textContent =
+`import { createBitGrid } from "bitgrid";
+
+const grid = createBitGrid(document.querySelector("canvas"), {
+  glyphs: ${g},
+  density: "${state.density}",
+  polarity: "${state.polarity}",
+  ambient: ${state.ambient},
+  interactive: ${state.interactive},
+});`;
+      }
+
+      syncThemeDOM();
+      renderSnippet();
+
+      const grid = createBitGrid(document.getElementById("canvas"), {
+        glyphs: state.glyphs,
+        density: state.density,
+        polarity: state.polarity,
+        font: '500 {size}px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+        onResize(info) {
+          gridSize = info;
+          coordEl.textContent = `${pad(info.cols)}×${pad(info.rows)} · ${info.total} cells`;
+        },
+        onHover(cell) {
+          coordEl.textContent = cell
+            ? `${pad(cell.col)},${pad(cell.row)} · ${cell.glyph}`
+            : `${pad(gridSize.cols)}×${pad(gridSize.rows)} · ${gridSize.total} cells`;
+        },
+      });
+
+      document.getElementById("theme-toggle").addEventListener("click", () => {
+        state.polarity = state.polarity === "dark" ? "light" : "dark";
+        syncThemeDOM();
+        grid.setOptions({ polarity: state.polarity });
+        renderSnippet();
+      });
+
+      document.querySelectorAll("[data-glyph]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-glyph]").forEach((b) =>
+            b.setAttribute("aria-pressed", String(b === btn))
+          );
+          state.glyphMode = btn.dataset.glyph;
+          customInput.disabled = state.glyphMode !== "custom";
+          state.glyphs =
+            state.glyphMode === "custom" ? customInput.value || "01" : state.glyphMode;
+          grid.setOptions({ glyphs: state.glyphs });
+          renderSnippet();
+        });
+      });
+
+      customInput.addEventListener("input", () => {
+        if (state.glyphMode === "custom") {
+          state.glyphs = customInput.value || "01";
+          grid.setOptions({ glyphs: state.glyphs });
+          renderSnippet();
+        }
+      });
+
+      document.querySelectorAll("[data-density]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-density]").forEach((b) =>
+            b.setAttribute("aria-pressed", String(b === btn))
+          );
+          state.density = btn.dataset.density;
+          grid.setOptions({ density: state.density });
+          renderSnippet();
+        });
+      });
+
+      ambientBtn.addEventListener("click", () => {
+        state.ambient = !state.ambient;
+        ambientBtn.setAttribute("aria-pressed", String(state.ambient));
+        ambientBtn.textContent = `ambient: ${state.ambient ? "on" : "off"}`;
+        grid.setOptions({ ambient: state.ambient });
+        renderSnippet();
+      });
+
+      interactiveBtn.addEventListener("click", () => {
+        state.interactive = !state.interactive;
+        interactiveBtn.setAttribute("aria-pressed", String(state.interactive));
+        interactiveBtn.textContent = `pointer: ${state.interactive ? "on" : "off"}`;
+        grid.setOptions({ interactive: state.interactive });
+        renderSnippet();
+      });
+
+      document.getElementById("pulse-btn").addEventListener("click", () => {
+        grid.pulse();
+      });
+
+      pauseBtn.addEventListener("click", () => {
+        state.paused = !state.paused;
+        pauseBtn.setAttribute("aria-pressed", String(state.paused));
+        pauseBtn.textContent = state.paused ? "resume()" : "pause()";
+        state.paused ? grid.pause() : grid.resume();
+      });
+
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(snippetEl.textContent);
+          copyBtn.textContent = "copied";
+          setTimeout(() => (copyBtn.textContent = "copy"), 1200);
+        } catch {
+          copyBtn.textContent = "error";
+        }
+      });
+    </script>
+  </body>
+</html>

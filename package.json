@@ -1,0 +1,42 @@
+{
+  "name": "bitgrid",
+  "version": "1.0.0",
+  "description": "Tiny zero-dependency HTML Canvas engine for interactive monochrome ASCII and binary (0/1) visualizations.",
+  "type": "module",
+  "license": "MIT",
+  "author": "classical bit",
+  "keywords": [
+    "canvas",
+    "ascii",
+    "binary",
+    "bitfield",
+    "generative",
+    "zero-dependency",
+    "visualization"
+  ],
+  "main": "./dist/bitgrid.umd.js",
+  "module": "./dist/bitgrid.mjs",
+  "types": "./dist/bitgrid.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/bitgrid.d.ts",
+      "import": "./dist/bitgrid.mjs",
+      "require": "./dist/bitgrid.umd.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "size": "node scripts/build.mjs",
+    "test": "node --test test/bitgrid.test.mjs",
+    "check": "npm run build && npm test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
