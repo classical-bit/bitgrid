@@ -1,138 +1,599 @@
-/*! bitgrid v1.0.0 | MIT */
-((r,e)=>typeof module<"u"?module.exports=e:typeof define<"u"&&define.amd?define(()=>e):r.BitGrid=e)(globalThis,(()=>{const T = { light: ["#eeede7", "#111", .18], dark: ["#141412", "#ecebe6", .17] },
-  { floor: fl, ceil: ce, hypot: hy, sin, abs, max, min, random: rn } = Math,
-  F3 = Float32Array,
-  ob = (v) => v && typeof v == "object",
-  cl = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v),
-  pg = (g) => (Array.isArray(g) && g.length ? g.map(String) : [...(g == "ascii" ? " .:-=+*#%@" : (typeof g == "string" && g) || "01")]),
-  dn = (d, w) => (d == "compact" ? [11, 14, 10] : d == "airy" ? [22, 26, 13] : ob(d) ? [d.cellW || 16, d.cellH || 20, d.fontSize || 12].map((v) => max(6, v)) : w < 360 ? [14, 18, 10.5] : w < 560 ? [16, 20, 11.5] : [17, 21, 12]);
+/*! bitgrid v1.0.0 | MIT License | classical bit */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) {
+    module.exports = factory();
+  } else if (typeof define === "function" && define.amd) {
+    define(factory);
+  } else {
+    root.BitGrid = factory();
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+  const { floor, ceil, hypot, sin, abs, max, min, random } = Math;
+  const { isArray } = Array;
+  const GridBuffer = Float32Array;
 
-function createBitGrid(cv, opts = {}) {
-  const ctx = cv?.getContext?.("2d");
-  if (!ctx) throw new TypeError("2d");
-  const { window: W, document: D } = globalThis,
-    mM = W?.matchMedia?.("(prefers-reduced-motion: reduce)"),
-    cM = W?.matchMedia?.("(prefers-color-scheme: dark)"),
-    raf = W?.requestAnimationFrame?.bind(W) || ((f) => setTimeout(() => f(Date.now()), 16)),
-    caf = W?.cancelAnimationFrame?.bind(W) || clearTimeout,
-    R = () => cv.getBoundingClientRect?.() || 0,
-    pls = [],
-    o = { glyphs: "01", font: "{size}px monospace", interactive: 1, ambient: 1, ...opts };
-
-  let gl = pg(o.glyphs), bin = gl.length == 2, rm = !!mM?.matches, pal = T.light, key = "",
-    w = 0, h = 0, cs = 0, rs = 0, cw = 17, ch = 21, fs = 12, ox = 0, oy = 0, C, E, H,
-    pc = -1, pr = -1, vis = 1, hid = !!D?.hidden, pau = 0, dead = 0, id = null, lf = 0, dr = 1, rt = 0;
-
-  const f1 = (i) => (C[i] = bin ? +(C[i] < .5) : 1 - C[i]),
-    iv = (i, wv, e) => cl(C[i] * .65 + wv * 1.6 + e * .9),
-    gA = (i, wv, e) => (bin ? gl[+(C[i] >= .5)] : gl[min(gl.length - 1, fl(iv(i, wv, e) * gl.length))]),
-    hv = (c, r) => o.onHover?.(c >= 0 && c < cs && r >= 0 && r < rs ? { col: c, row: r, glyph: gA(r * cs + c, 0, E[r * cs + c]), cols: cs, rows: rs } : null),
-    clr = () => ((pc = pr = -1), hv(-1, -1)),
-    sy = () => {
-      const p = o.polarity, b = cM?.matches ? T.dark : T.light;
-      pal = ob(p) ? [p.bg || b[0], Array.isArray(p.ink) ? `rgb(${p.ink})` : p.ink || b[1], cl(p.baseAlpha ?? b[2])] : T[p] || (p == "auto" ? b : T.light);
-      dr = 1;
-    },
-    lp = (fn, y0 = 0, y1 = rs - 1, x0 = 0, x1 = cs - 1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) fn(x, y, y * cs + x); },
-    bd = (f) => {
-      const r = R(), nw = max(1, fl(r.width || cv.width || 300)), nh = max(1, fl(r.height || cv.height || 150)), [a, b, c] = dn(o.density, nw), k = [nw, nh, a, b, c] + "";
-      if (!f && k == key) return;
-      key = k; w = nw; h = nh; cw = a; ch = b; fs = c;
-      const dpr = min(W?.devicePixelRatio || 1, 2);
-      cv.width = fl(w * dpr); cv.height = fl(h * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      cs = max(1, fl((w - 20) / cw)); rs = max(1, fl((h - 20) / ch));
-      ox = (w - cs * cw) / 2; oy = (h - rs * ch) / 2;
-      const n = cs * rs, cx = (cs - 1) / 2, cy = (rs - 1) / 2, mR = hy(cx, cy) || 1, bw = max(1.2, rs * .14);
-      C = new F3(n); E = new F3(n); H = new F3(n);
-      lp((x, y, i) => {
-    const d = hy((x - cx) / mR, ((y - cy) / mR) * 1.15), h0 = abs((sin(x * 13 + y * 78) * 999) % 1), rg = sin(d * 8.5) * .5 + .5;
-        C[i] = bin ? +(h0 < .5 + (rg - .5) * .35) : cl(rg * .55 + h0 * .45);
-        H[i] = h0 * 2.2;
-        E[i] = min(.45, max(0, .22 - d * .28) + max(0, 1 - abs(y - (x * .55 * rs) / cs - rs * .22) / bw) * .26);
-      });
-      dr = 1; o.onResize?.({ cols: cs, rows: rs, total: n, width: w, height: h });
-    },
-    fp = (cx, cy, rad = 2.2, str = .92, rg) => {
-      const rc = ce(rad);
-      lp((x, y, i) => {
-        const d = hy(x - cx, y - cy);
-        if (rg ? abs(d - rad) < .72 : d <= rad) {
-          const s = rg ? 1 : 1 - d / rad;
-          rn() < (rg ? .28 : s * .55) && f1(i);
-          E[i] = max(E[i], s * str);
-        }
-      }, max(0, fl(cy - rc)), min(rs - 1, ce(cy + rc)), max(0, fl(cx - rc)), min(cs - 1, ce(cx + rc)));
-    },
-    dw = (t) => {
-      ctx.globalAlpha = 1; ctx.fillStyle = pal[0]; ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = pal[1]; ctx.font = o.font.replace("{size}", fs);
-      const am = o.ambient && !rm;
-      if (am && t - lf > 180) for (let k = 2; k--; lf = t) { const i = fl(rn() * C.length); f1(i); E[i] = max(E[i], .55); }
-      if (!rm) for (let p = pls.length; p--;) {
-        const u = pls[p];
-        (u.r += .32, u.l -= .022) <= 0 || u.r > hy(cs, rs) ? pls.splice(p, 1) : fp(u.x, u.y, u.r, .85 * u.l, 1);
-      }
-      let ls = -1;
-      lp((x, y, i) => {
-        const e = (E[i] = rm ? E[i] : max(0, E[i] - .016)),
-          wv = am ? sin(t * 85e-5 + x * .22 + y * .14 + H[i]) * .06 : 0,
-          a = fl(cl(pal[2] + (bin ? (C[i] >= .5) * .09 + wv + e * .78 : iv(i, wv, e) * .5 + e * .55), .1) * 50) / 50;
-        if (a != ls) ctx.globalAlpha = ls = a;
-        ctx.fillText(gA(i, wv, e), ox + (x + .5) * cw, oy + (y + .5) * ch);
-      });
-      dr = 0;
-    },
-    ok = () => !dead && !pau && vis && !hid,
-    st = () => id != null && (caf(id), (id = null)),
-    tk = (t) => { id = null; if (!ok()) return; const more = !rm && (o.ambient || pls[0] || E.some(Boolean)); (more || dr) && (dw(t), more && ok() && (id = raf(tk))); },
-    go = () => id == null && ok() && (id = raf(tk)),
-    fr = (c, r) => {
-      const x = c == null ? fl(cs / 2) : cl(fl(c), 0, cs - 1), y = r == null ? fl(rs / 2) : cl(fl(r), 0, rs - 1);
-      rm ? (fp(x, y, 3.5, 0.9), (dr = 1)) : (pls.push({ x, y, r: 0.4, l: 1 }), fp(x, y, 1.6, 1));
-      return go(), [x, y];
-    },
-    tc = (e) => {
-      const r = R(), c = fl((e.clientX - (r.left || 0) - ox) / cw), rw = fl((e.clientY - (r.top || 0) - oy) / ch);
-      return [c, rw, c >= 0 && c < cs && rw >= 0 && rw < rs];
-    },
-    rb = () => dead || (bd(), go()),
-    ix = (f) => (e) => o.interactive && !dead && f(e),
-    ev = [
-      [cv, "pointermove", ix((e) => { const [c, r, s] = tc(e); s ? (c != pc || r != pr) && (fp((pc = c), (pr = r)), hv(c, r), (dr = 1), go()) : pc > -1 && clr(); })],
-      [cv, "pointerleave", ix(clr)],
-      [cv, "click", ix((e) => { const [c, r, s] = tc(e); hv(...fr(s ? c : null, s ? r : null)); })],
-      [W, "resize", () => (clearTimeout(rt), (rt = setTimeout(rb, 100)))],
-      [D, "visibilitychange", () => ((hid = !!D.hidden) ? st() : go())],
-      [mM, "change", (e) => ((rm = !!e.matches) && (pls.length = 0), (dr = 1), go())],
-      [cM, "change", () => (o.polarity == "auto" || ob(o.polarity)) && (sy(), go())],
-    ],
-    bind = (m) => ev.map(([t, e, f]) => t?.[m + "EventListener"]?.(e, f));
-
-  bind("add");
-  const { IntersectionObserver: IO, ResizeObserver: RO } = W || {},
-    io = IO && new IO((es) => ((vis = es[0].isIntersecting) ? go() : st())),
-    ro = RO && cv.parentElement && new RO(rb);
-  io?.observe(cv); ro?.observe(cv.parentElement);
-
-  sy(); bd(1); dw(0);
-  !rm && o.ambient && go();
-
-  return {
-    setOptions(n = {}) {
-      if (dead) return;
-      const pd = o.density, g0 = bin;
-      Object.assign(o, n);
-      "glyphs" in n && ((gl = pg(o.glyphs)), (bin = gl.length == 2));
-      "polarity" in n && sy();
-      (("density" in n && n.density !== pd) || bin != g0) && bd(1);
-      dr = 1; go();
-    },
-    pulse: (c, r) => dead || fr(c, r),
-    flip: (c, r, a, s) => dead || (fp(fl(c), fl(r), a, s), (dr = 1), go()),
-    resize: () => dead || (bd(1), go()),
-    pause: () => ((pau = 1), st()),
-    resume: () => dead || ((pau = 0), go()),
-    destroy: () => dead || ((dead = 1), st(), clearTimeout(rt), io?.disconnect(), ro?.disconnect(), bind("remove")),
+  /**
+   * Default light/dark monochrome palettes stored as [background, inkColor, baseAlpha].
+   * Ink transparency is applied via ctx.globalAlpha so any valid CSS color works without parsing.
+   */
+  const PALETTES = {
+    light: ["#eeede7", "#111", 0.18],
+    dark: ["#141412", "#ecebe6", 0.17],
   };
-};return{createBitGrid}})())
+
+  function clamp(value, low = 0, high = 1) {
+    return min(high, max(low, value));
+  }
+
+  function isObject(value) {
+    return Boolean(value) && typeof value === "object";
+  }
+
+  function parseGlyphs(input) {
+    if (isArray(input) && input.length > 0) return input.map(String);
+    if (input === "ascii") return [..." .:-=+*#%@"];
+    // Spread into characters so multi-byte Unicode symbols/emoji stay intact.
+    if (typeof input === "string" && input.length > 0) return [...input];
+    return ["0", "1"];
+  }
+
+  /** Returns [cellW, cellH, fontSize] for the chosen density preset or viewport width. */
+  function resolveDensity(density, width) {
+    if (density === "compact") return [11, 14, 10];
+    if (density === "airy") return [22, 26, 13];
+    if (isObject(density)) {
+      return [
+        max(6, density.cellW || 16),
+        max(6, density.cellH || 20),
+        max(6, density.fontSize || 12),
+      ];
+    }
+    // Auto density scales spacing down on narrow viewports so glyphs stay airy and legible.
+    if (width < 360) return [14, 18, 10.5];
+    if (width < 560) return [16, 20, 11.5];
+    return [17, 21, 12];
+  }
+
+  /** Deterministic pseudo-random value in [0, 1) for a grid coordinate. */
+  function hashCell(col, row) {
+    const value = sin(col * 13 + row * 78) * 999;
+    return abs(value % 1);
+  }
+
+  /**
+   * Create an interactive monochrome binary/ASCII canvas grid.
+   *
+   * @param {HTMLCanvasElement} canvas
+   * @param {import("./bitgrid.d.ts").BitGridOptions} [userOptions]
+   * @returns {import("./bitgrid.d.ts").BitGridInstance}
+   */
+  function createBitGrid(canvas, userOptions = {}) {
+    const ctx = canvas?.getContext?.("2d");
+    if (!ctx) {
+      throw new TypeError("2D context required");
+    }
+
+    const { window: win, document: doc } = globalThis;
+    const motionQuery = win?.matchMedia?.("(prefers-reduced-motion: reduce)") || null;
+    const colorSchemeQuery = win?.matchMedia?.("(prefers-color-scheme: dark)") || null;
+
+    const scheduleFrame = win?.requestAnimationFrame
+      ? win.requestAnimationFrame.bind(win)
+      : (fn) => setTimeout(() => fn(Date.now()), 16);
+    const cancelFrame = win?.cancelAnimationFrame
+      ? win.cancelAnimationFrame.bind(win)
+      : clearTimeout;
+
+    const options = {
+      glyphs: "01",
+      font: "{size}px monospace",
+      interactive: true,
+      ambient: true,
+      ...userOptions,
+    };
+
+    let glyphs = parseGlyphs(options.glyphs);
+    let isBinary = glyphs.length === 2;
+    let reducedMotion = Boolean(motionQuery?.matches);
+    let palette = PALETTES.light;
+
+    let gridKey = "";
+    let width = 0;
+    let height = 0;
+    let cols = 0;
+    let rows = 0;
+    let cellW = 17;
+    let cellH = 21;
+    let fontSize = 12;
+    let offsetX = 0;
+    let offsetY = 0;
+
+    // Typed arrays keep per-frame rendering free of GC allocations.
+    // Initialized immediately by buildGrid(true) below before the first draw.
+    let cells;
+    let energy;
+    let phase;
+    const pulses = [];
+
+    let pointerCol = -1;
+    let pointerRow = -1;
+    let isVisible = true;
+    let isTabHidden = Boolean(doc?.hidden);
+    let isPaused = false;
+    let isDestroyed = false;
+    let rafId = null;
+    let lastAmbientFlip = 0;
+    let needsRedraw = true;
+    let resizeTimer = null;
+
+    function getBounds() {
+      return canvas.getBoundingClientRect?.() || { left: 0, top: 0 };
+    }
+
+    function isInsideGrid(col, row) {
+      return col >= 0 && col < cols && row >= 0 && row < rows;
+    }
+
+    function forEachCell(callback, rowStart = 0, rowEnd = rows - 1, colStart = 0, colEnd = cols - 1) {
+      for (let row = rowStart; row <= rowEnd; row++) {
+        for (let col = colStart; col <= colEnd; col++) {
+          callback(col, row, row * cols + col);
+        }
+      }
+    }
+
+    function flipCell(index) {
+      cells[index] = isBinary ? (cells[index] < 0.5 ? 1 : 0) : 1 - cells[index];
+    }
+
+    function cellIntensity(index, wave, cellEnergy) {
+      return clamp(cells[index] * 0.65 + wave * 1.6 + cellEnergy * 0.9);
+    }
+
+    function glyphFor(index, wave, cellEnergy) {
+      if (isBinary) {
+        return glyphs[cells[index] >= 0.5 ? 1 : 0];
+      }
+      const intensity = cellIntensity(index, wave, cellEnergy);
+      const glyphIndex = min(glyphs.length - 1, floor(intensity * glyphs.length));
+      return glyphs[glyphIndex];
+    }
+
+    function emitHover(col, row) {
+      if (!options.onHover) return;
+      const index = row * cols + col;
+      options.onHover(
+        isInsideGrid(col, row)
+          ? { col, row, glyph: glyphFor(index, 0, energy[index]), cols, rows }
+          : null
+      );
+    }
+
+    function clearPointer() {
+      pointerCol = -1;
+      pointerRow = -1;
+      emitHover(-1, -1);
+    }
+
+    function syncPalette() {
+      const polarity = options.polarity;
+      const systemPalette = colorSchemeQuery?.matches ? PALETTES.dark : PALETTES.light;
+
+      if (isObject(polarity)) {
+        const ink = isArray(polarity.ink)
+          ? `rgb(${polarity.ink})`
+          : polarity.ink || systemPalette[1];
+        palette = [
+          polarity.bg || systemPalette[0],
+          ink,
+          clamp(polarity.baseAlpha ?? systemPalette[2]),
+        ];
+      } else if (polarity === "dark") {
+        palette = PALETTES.dark;
+      } else if (polarity === "auto") {
+        palette = systemPalette;
+      } else {
+        palette = PALETTES.light;
+      }
+
+      needsRedraw = true;
+    }
+
+    function buildGrid(force = false) {
+      const bounds = getBounds();
+      const nextW = max(1, floor(bounds.width || canvas.width || 300));
+      const nextH = max(1, floor(bounds.height || canvas.height || 150));
+      const [nextCellW, nextCellH, nextFontSize] = resolveDensity(options.density, nextW);
+      const nextKey = [nextW, nextH, nextCellW, nextCellH, nextFontSize].join();
+
+      // Skip rebuilding when ResizeObserver fires without an actual size/density change.
+      if (!force && nextKey === gridKey) return;
+
+      gridKey = nextKey;
+      width = nextW;
+      height = nextH;
+      cellW = nextCellW;
+      cellH = nextCellH;
+      fontSize = nextFontSize;
+
+      // Cap DPR at 2 to stay sharp on high-DPI displays without excessive fill-rate cost.
+      const dpr = min(win?.devicePixelRatio || 1, 2);
+      canvas.width = floor(width * dpr);
+      canvas.height = floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Must be set after resizing canvas.width/height because that resets 2D context state.
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      cols = max(1, floor((width - 20) / cellW));
+      rows = max(1, floor((height - 20) / cellH));
+      offsetX = (width - cols * cellW) / 2;
+      offsetY = (height - rows * cellH) / 2;
+
+      const total = cols * rows;
+      const centerCol = (cols - 1) / 2;
+      const centerRow = (rows - 1) / 2;
+      const maxRadius = hypot(centerCol, centerRow) || 1;
+      const bandWidth = max(1.2, rows * 0.14);
+
+      cells = new GridBuffer(total);
+      energy = new GridBuffer(total);
+      phase = new GridBuffer(total);
+
+      // Seed an organic field: concentric ring density plus a subtle diagonal lift.
+      forEachCell((col, row, index) => {
+        const dist = hypot((col - centerCol) / maxRadius, ((row - centerRow) / maxRadius) * 1.15);
+        const rand = hashCell(col, row);
+        const ring = sin(dist * 8.5) * 0.5 + 0.5;
+
+        cells[index] = isBinary
+          ? (rand < 0.5 + (ring - 0.5) * 0.35 ? 1 : 0)
+          : clamp(ring * 0.55 + rand * 0.45);
+
+        // Pre-scaled by the wave phase factor so draw() avoids an extra multiply per cell.
+        phase[index] = rand * 2.2;
+
+        const radialLift = max(0, 0.22 - dist * 0.28);
+        const bandCenter = (col * 0.55 * rows) / cols + rows * 0.22;
+        const bandLift = max(0, 1 - abs(row - bandCenter) / bandWidth) * 0.26;
+        energy[index] = min(0.45, radialLift + bandLift);
+      });
+
+      needsRedraw = true;
+      options.onResize?.({ cols, rows, total, width, height });
+    }
+
+    function flipArea(centerCol, centerRow, radius = 2.2, strength = 0.92, ringOnly = false) {
+      const bound = ceil(radius);
+      forEachCell(
+        (col, row, index) => {
+          const dist = hypot(col - centerCol, row - centerRow);
+          const inside = ringOnly ? abs(dist - radius) < 0.72 : dist <= radius;
+          if (!inside) return;
+
+          const falloff = ringOnly ? 1 : 1 - dist / radius;
+          const flipChance = ringOnly ? 0.28 : falloff * 0.55;
+          if (random() < flipChance) {
+            flipCell(index);
+          }
+          energy[index] = max(energy[index], falloff * strength);
+        },
+        max(0, floor(centerRow - bound)),
+        min(rows - 1, ceil(centerRow + bound)),
+        max(0, floor(centerCol - bound)),
+        min(cols - 1, ceil(centerCol + bound))
+      );
+    }
+
+    function draw(now) {
+      const [bgColor, inkColor, baseAlpha] = palette;
+
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.fillStyle = inkColor;
+      ctx.font = options.font.replace("{size}", fontSize);
+
+      const animate = options.ambient && !reducedMotion;
+
+      // Sparse ambient flips keep the field calm and alive rather than frantic.
+      if (animate && now - lastAmbientFlip > 180) {
+        lastAmbientFlip = now;
+        for (let k = 0; k < 2; k++) {
+          const index = floor(random() * cells.length);
+          flipCell(index);
+          energy[index] = max(energy[index], 0.55);
+        }
+      }
+
+      // Advance expanding click pulses from back to front so splice() stays index-safe.
+      // Each pulse is stored as [col, row, radius, life].
+      if (!reducedMotion) {
+        const maxPulseRadius = hypot(cols, rows);
+        for (let p = pulses.length - 1; p >= 0; p--) {
+          const pulse = pulses[p];
+          pulse[2] += 0.32;
+          pulse[3] -= 0.022;
+          if (pulse[3] <= 0 || pulse[2] > maxPulseRadius) {
+            pulses.splice(p, 1);
+          } else {
+            flipArea(pulse[0], pulse[1], pulse[2], 0.85 * pulse[3], true);
+          }
+        }
+      }
+
+      // Quantize alpha in 0.02 steps to cut down redundant ctx.globalAlpha state writes.
+      let lastAlpha = -1;
+      forEachCell((col, row, index) => {
+        const cellEnergy = reducedMotion ? energy[index] : max(0, energy[index] - 0.016);
+        energy[index] = cellEnergy;
+
+        const wave = animate
+          ? sin(now * 0.00085 + col * 0.22 + row * 0.14 + phase[index]) * 0.06
+          : 0;
+
+        const lift = isBinary
+          ? (cells[index] >= 0.5 ? 0.09 : 0) + wave + cellEnergy * 0.78
+          : cellIntensity(index, wave, cellEnergy) * 0.5 + cellEnergy * 0.55;
+
+        const alpha = floor(clamp(baseAlpha + lift, 0.1, 1) * 50) / 50;
+        if (alpha !== lastAlpha) {
+          ctx.globalAlpha = alpha;
+          lastAlpha = alpha;
+        }
+
+        ctx.fillText(
+          glyphFor(index, wave, cellEnergy),
+          offsetX + (col + 0.5) * cellW,
+          offsetY + (row + 0.5) * cellH
+        );
+      });
+
+      needsRedraw = false;
+    }
+
+    function canRun() {
+      return !isDestroyed && !isPaused && isVisible && !isTabHidden;
+    }
+
+    function stopLoop() {
+      if (rafId !== null) {
+        cancelFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    function tick(now) {
+      rafId = null;
+      if (!canRun()) return;
+
+      // Energy decays cleanly to exact 0, so some(Boolean) reliably detects active glow.
+      const shouldContinue =
+        !reducedMotion && (options.ambient || pulses.length > 0 || energy.some(Boolean));
+
+      if (!shouldContinue && !needsRedraw) return;
+
+      draw(now);
+      if (shouldContinue && canRun()) {
+        rafId = scheduleFrame(tick);
+      }
+    }
+
+    function startLoop() {
+      if (rafId === null && canRun()) {
+        rafId = scheduleFrame(tick);
+      }
+    }
+
+    function triggerPulse(col, row) {
+      const targetCol = col == null ? floor(cols / 2) : clamp(floor(col), 0, cols - 1);
+      const targetRow = row == null ? floor(rows / 2) : clamp(floor(row), 0, rows - 1);
+
+      if (reducedMotion) {
+        flipArea(targetCol, targetRow, 3.5, 0.9);
+        needsRedraw = true;
+      } else {
+        pulses.push([targetCol, targetRow, 0.4, 1]);
+        flipArea(targetCol, targetRow, 1.6, 1);
+      }
+
+      startLoop();
+      return [targetCol, targetRow];
+    }
+
+    function pointerToCell(event) {
+      const bounds = getBounds();
+      const col = floor((event.clientX - (bounds.left || 0) - offsetX) / cellW);
+      const row = floor((event.clientY - (bounds.top || 0) - offsetY) / cellH);
+      return [col, row, isInsideGrid(col, row)];
+    }
+
+    function handleResize() {
+      if (isDestroyed) return;
+      buildGrid();
+      startLoop();
+    }
+
+    function onlyWhenInteractive(handler) {
+      return (event) => {
+        if (options.interactive && !isDestroyed) {
+          handler(event);
+        }
+      };
+    }
+
+    // Centralized list guarantees destroy() detaches the exact same listener references.
+    const bindings = [
+      [
+        canvas,
+        "pointermove",
+        onlyWhenInteractive((event) => {
+          const [col, row, inside] = pointerToCell(event);
+          if (!inside) {
+            if (pointerCol !== -1) clearPointer();
+            return;
+          }
+          if (col !== pointerCol || row !== pointerRow) {
+            pointerCol = col;
+            pointerRow = row;
+            flipArea(col, row);
+            emitHover(col, row);
+            needsRedraw = true;
+            startLoop();
+          }
+        }),
+      ],
+      [canvas, "pointerleave", onlyWhenInteractive(clearPointer)],
+      [
+        canvas,
+        "click",
+        onlyWhenInteractive((event) => {
+          const [col, row, inside] = pointerToCell(event);
+          const [targetCol, targetRow] = triggerPulse(inside ? col : null, inside ? row : null);
+          emitHover(targetCol, targetRow);
+        }),
+      ],
+      [
+        win,
+        "resize",
+        () => {
+          clearTimeout(resizeTimer);
+          resizeTimer = setTimeout(handleResize, 100);
+        },
+      ],
+      [
+        doc,
+        "visibilitychange",
+        () => {
+          isTabHidden = Boolean(doc.hidden);
+          if (isTabHidden) {
+            stopLoop();
+          } else {
+            startLoop();
+          }
+        },
+      ],
+      [
+        motionQuery,
+        "change",
+        (event) => {
+          reducedMotion = Boolean(event.matches);
+          if (reducedMotion) pulses.length = 0;
+          needsRedraw = true;
+          startLoop();
+        },
+      ],
+      [
+        colorSchemeQuery,
+        "change",
+        () => {
+          if (options.polarity === "auto" || isObject(options.polarity)) {
+            syncPalette();
+            startLoop();
+          }
+        },
+      ],
+    ];
+
+    function setListeners(prefix) {
+      const method = `${prefix}EventListener`;
+      for (const [target, eventName, handler] of bindings) {
+        target?.[method]?.(eventName, handler);
+      }
+    }
+
+    setListeners("add");
+
+    const { IntersectionObserver: IO, ResizeObserver: RO } = win || {};
+    const intersectionObserver = IO
+      ? new IO((entries) => {
+          isVisible = Boolean(entries[0].isIntersecting);
+          if (isVisible) {
+            startLoop();
+          } else {
+            stopLoop();
+          }
+        })
+      : null;
+    intersectionObserver?.observe(canvas);
+
+    // Observe the parent element rather than canvas to avoid resize loops from intrinsic sizing.
+    const resizeObserver = RO && canvas.parentElement ? new RO(handleResize) : null;
+    resizeObserver?.observe(canvas.parentElement);
+
+    syncPalette();
+    buildGrid(true);
+    // Start at t = 0 so lastAmbientFlip shares the same timeline as requestAnimationFrame.
+    draw(0);
+    if (!reducedMotion && options.ambient) {
+      startLoop();
+    }
+
+    return {
+      setOptions(next = {}) {
+        if (isDestroyed) return;
+        const prevDensity = options.density;
+        const wasBinary = isBinary;
+
+        Object.assign(options, next);
+
+        if ("glyphs" in next) {
+          glyphs = parseGlyphs(options.glyphs);
+          isBinary = glyphs.length === 2;
+        }
+        if ("polarity" in next) {
+          syncPalette();
+        }
+        // Binary grids seed discrete 0/1 values; multi-glyph ramps seed continuous [0, 1] values.
+        if (("density" in next && next.density !== prevDensity) || isBinary !== wasBinary) {
+          buildGrid(true);
+        }
+
+        needsRedraw = true;
+        startLoop();
+      },
+
+      pulse(col, row) {
+        if (!isDestroyed) triggerPulse(col, row);
+      },
+
+      flip(col, row, radius, strength) {
+        if (isDestroyed) return;
+        flipArea(floor(col), floor(row), radius, strength);
+        needsRedraw = true;
+        startLoop();
+      },
+
+      resize() {
+        if (isDestroyed) return;
+        buildGrid(true);
+        startLoop();
+      },
+
+      pause() {
+        isPaused = true;
+        stopLoop();
+      },
+
+      resume() {
+        if (isDestroyed) return;
+        isPaused = false;
+        startLoop();
+      },
+
+      destroy() {
+        if (isDestroyed) return;
+        isDestroyed = true;
+        stopLoop();
+        clearTimeout(resizeTimer);
+        intersectionObserver?.disconnect();
+        resizeObserver?.disconnect();
+        setListeners("remove");
+      },
+    };
+  }
+  return { createBitGrid };
+});

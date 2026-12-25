@@ -436,4 +436,70 @@ describe("createBitGrid", () => {
       env.restore();
     }
   });
+
+  test("pauses when tab is hidden via visibilitychange", () => {
+    const env = createMockEnv();
+    try {
+      const grid = createBitGrid(env.canvas);
+      assert.equal(env.rafQueue.size, 1);
+
+      globalThis.document.hidden = true;
+      for (const fn of env.docListeners.get("visibilitychange")) fn();
+      assert.equal(env.rafQueue.size, 0, "stops loop while tab is hidden");
+
+      globalThis.document.hidden = false;
+      for (const fn of env.docListeners.get("visibilitychange")) fn();
+      assert.equal(env.rafQueue.size, 1, "resumes loop when tab returns");
+
+      grid.destroy();
+    } finally {
+      env.restore();
+    }
+  });
+
+  test("ignores pointer and click events when interactive is false", () => {
+    const env = createMockEnv();
+    try {
+      const hovers = [];
+      const grid = createBitGrid(env.canvas, {
+        interactive: false,
+        ambient: false,
+        onHover: (cell) => hovers.push(cell),
+      });
+
+      env.canvas.dispatch("pointermove", { clientX: 80, clientY: 60 });
+      env.canvas.dispatch("click", { clientX: 80, clientY: 60 });
+      env.canvas.dispatch("pointerleave");
+
+      assert.equal(hovers.length, 0);
+      assert.equal(env.rafQueue.size, 0);
+
+      grid.destroy();
+    } finally {
+      env.restore();
+    }
+  });
+
+  test("emits complete hover payload and handles fallback center pulse", () => {
+    const env = createMockEnv({ width: 320, height: 200 });
+    try {
+      const hovers = [];
+      const grid = createBitGrid(env.canvas, {
+        ambient: false,
+        onHover: (cell) => hovers.push(cell),
+      });
+
+      // Click outside grid bounds falls back to pulsing the center cell.
+      env.canvas.dispatch("click", { clientX: -50, clientY: -50 });
+      assert.equal(hovers.length, 1);
+      const cell = hovers[0];
+      assert.equal(cell.col, Math.floor(cell.cols / 2));
+      assert.equal(cell.row, Math.floor(cell.rows / 2));
+      assert.equal(typeof cell.glyph, "string");
+
+      grid.destroy();
+    } finally {
+      env.restore();
+    }
+  });
 });

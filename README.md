@@ -2,8 +2,8 @@
 
 A tiny zero-dependency HTML Canvas engine for interactive monochrome ASCII and binary (`0`/`1`) visualizations — **under 3 KB gzipped**.
 
-- **Zero dependencies** (runtime & build)
-- **< 3 KB gzipped** (`dist/bitgrid.min.mjs`: `2.95 KB`, `dist/bitgrid.min.js`: `2.99 KB`)
+- **Zero runtime dependencies** (`esbuild` is dev-only for minification)
+- **< 3 KB gzipped** (`dist/bitgrid.min.mjs`: `2.94 KB`, `dist/bitgrid.min.js`: `2.98 KB`)
 - **Configurable glyphs** (`"01"`, `"ascii"`, custom string, or `string[]`)
 - **Interactive physics** — pointer hover flip & click expanding ring pulse
 - **Light / dark polarity** (`"light"`, `"dark"`, `"auto"`, or custom `{ bg, ink, baseAlpha }`)
