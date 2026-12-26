@@ -3,9 +3,9 @@ export type BitGridGlyphPreset = "01" | "ascii";
 export type BitGridDensityPreset = "auto" | "compact" | "airy";
 
 export interface BitGridDensityConfig {
-  cellW: number;
-  cellH: number;
-  fontSize: number;
+  cellW?: number;
+  cellH?: number;
+  fontSize?: number;
 }
 
 export interface BitGridPalette {
